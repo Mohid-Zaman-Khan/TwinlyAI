@@ -1,193 +1,161 @@
 "use client"
 
-import type React from "react"
-
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
-import { Upload, X, CreditCard, Sparkles, Zap } from "lucide-react"
+import { Sparkles, GraduationCap, BookOpen } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Textarea } from "@/components/ui/textarea"
-import { MatchingModal } from "./matching-modal"
+import { Progress } from "@/components/ui/progress"
+import { useRouter } from "next/navigation"
+import { Checkbox } from "@/components/ui/checkbox"
 
-const schools = ["MIT", "Stanford", "Harvard", "Berkeley", "Princeton", "Yale", "Columbia", "Cornell", "UPenn", "Other"]
-
-const topicSuggestions = [
-  "Homework Help",
-  "Exam Prep",
-  "Concept Review",
-  "Problem Set",
-  "Lab Report",
-  "Project Help",
-  "Debugging",
-  "Theory",
+const subjects = [
+  "Mathematics",
+  "Physics",
+  "Chemistry",
+  "Biology",
+  "Computer Science",
+  "English",
+  "History",
+  "Economics",
+  "Psychology",
+  "Statistics",
+  "Engineering",
+  "Foreign Languages",
 ]
 
 export function StudentOnboardingForm() {
+  const router = useRouter()
   const [step, setStep] = useState(1)
-  const [school, setSchool] = useState("")
-  const [courseCode, setCourseCode] = useState("")
-  const [topics, setTopics] = useState<string[]>([])
-  const [customTopic, setCustomTopic] = useState("")
-  const [description, setDescription] = useState("")
-  const [screenshot, setScreenshot] = useState<File | null>(null)
-  const [paymentSetup, setPaymentSetup] = useState(false)
-  const [showMatching, setShowMatching] = useState(false)
+  const totalSteps = 3
 
-  const addTopic = (topic: string) => {
-    if (!topics.includes(topic) && topics.length < 3) {
-      setTopics([...topics, topic])
+  const [fullName, setFullName] = useState("")
+  const [email, setEmail] = useState("")
+  const [age, setAge] = useState("")
+  const [parentEmail, setParentEmail] = useState("")
+
+  const [educationLevel, setEducationLevel] = useState("")
+  const [specificYear, setSpecificYear] = useState("")
+
+  const [selectedSubjects, setSelectedSubjects] = useState<string[]>([])
+
+  // ensure this is always a boolean (age may be an empty string while typing)
+  const isUnder14 = age ? Number.parseInt(age) < 14 : false
+
+  const toggleSubject = (subject: string) => {
+    if (selectedSubjects.includes(subject)) {
+      setSelectedSubjects(selectedSubjects.filter((s) => s !== subject))
+    } else {
+      setSelectedSubjects([...selectedSubjects, subject])
     }
   }
 
-  const removeTopic = (topic: string) => {
-    setTopics(topics.filter((t) => t !== topic))
+  const handleComplete = () => {
+    // Navigate to student dashboard or matching page
+    router.push("/student/dashboard")
   }
 
-  const handleScreenshotUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setScreenshot(e.target.files[0])
+  const progress = (step / totalSteps) * 100
+
+  const getYearOptions = () => {
+    switch (educationLevel) {
+      case "highschool":
+        return ["9th Grade", "10th Grade", "11th Grade", "12th Grade"]
+      case "uni":
+        return ["Freshman", "Sophomore", "Junior", "Senior", "Graduate"]
+      case "past-highschool":
+        return []
+      case "other":
+        return []
+      default:
+        return []
     }
-  }
-
-  const handleFindTutor = () => {
-    setShowMatching(true)
   }
 
   return (
-    <>
-      <Card className="p-6 md:p-8 shadow-xl border-primary/20 animate-scale-in">
+    <div className="space-y-6 animate-fade-in">
+      <Card className="p-6 bg-gradient-to-br from-card to-primary/5 border-primary/20 shadow-lg">
+        <div className="mb-6">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-sm font-semibold text-primary">
+              Step {step} of {totalSteps}
+            </span>
+            <span className="text-sm font-medium text-muted-foreground">{Math.round(progress)}% complete</span>
+          </div>
+          <Progress value={progress} className="h-2" />
+        </div>
+
         {step === 1 && (
-          <div className="space-y-6">
+          <div className="space-y-6 animate-scale-in">
             <div className="text-center mb-8">
               <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 mb-4">
                 <Sparkles className="h-8 w-8 text-primary" />
               </div>
-              <h2 className="text-2xl font-bold mb-2">What do you need help with?</h2>
-              <p className="text-sm text-muted-foreground">We'll match you with the perfect tutor</p>
+              <h2 className="text-2xl font-bold mb-2">Create your account</h2>
+              <p className="text-sm text-muted-foreground">Let's get to know you</p>
             </div>
 
             <div>
-              <Label htmlFor="school" className="text-base font-semibold">
-                School / University
-              </Label>
-              <Select value={school} onValueChange={setSchool}>
-                <SelectTrigger id="school" className="mt-2 h-12">
-                  <SelectValue placeholder="Select your school" />
-                </SelectTrigger>
-                <SelectContent>
-                  {schools.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <Label htmlFor="course" className="text-base font-semibold">
-                Course Code
-              </Label>
+              <Label htmlFor="fullName">Full Name</Label>
               <Input
-                id="course"
-                placeholder="e.g., CS 101, MATH 221, PHYS 201"
-                value={courseCode}
-                onChange={(e) => setCourseCode(e.target.value)}
-                className="mt-2 h-12"
+                id="fullName"
+                placeholder="Jane Smith"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                className="mt-2"
               />
-              <p className="text-xs text-muted-foreground mt-2">Enter your exact course code for best matching</p>
             </div>
 
             <div>
-              <Label className="text-base font-semibold">Topic Tags</Label>
-              <div className="flex flex-wrap gap-2 mt-3 mb-4">
-                {topicSuggestions.map((topic) => (
-                  <Badge
-                    key={topic}
-                    variant={topics.includes(topic) ? "default" : "outline"}
-                    className="cursor-pointer px-4 py-2 text-sm hover:scale-105 transition-transform"
-                    onClick={() => (topics.includes(topic) ? removeTopic(topic) : addTopic(topic))}
-                  >
-                    {topic}
-                    {topics.includes(topic) && <X className="ml-1.5 h-3.5 w-3.5" />}
-                  </Badge>
-                ))}
-              </div>
-              <div className="flex gap-2">
+              <Label htmlFor="email">Email Address</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="jane@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="mt-2"
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="age">Age</Label>
+              <Input
+                id="age"
+                type="number"
+                placeholder="18"
+                value={age}
+                onChange={(e) => setAge(e.target.value)}
+                className="mt-2"
+                min="1"
+                max="120"
+              />
+            </div>
+
+            {isUnder14 && (
+              <div className="animate-scale-in">
+                <Label htmlFor="parentEmail">Parent's Email Address</Label>
                 <Input
-                  placeholder="Add custom topic"
-                  value={customTopic}
-                  onChange={(e) => setCustomTopic(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && customTopic.trim()) {
-                      addTopic(customTopic.trim())
-                      setCustomTopic("")
-                    }
-                  }}
-                  className="h-11"
+                  id="parentEmail"
+                  type="email"
+                  placeholder="parent@example.com"
+                  value={parentEmail}
+                  onChange={(e) => setParentEmail(e.target.value)}
+                  className="mt-2"
                 />
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    if (customTopic.trim()) {
-                      addTopic(customTopic.trim())
-                      setCustomTopic("")
-                    }
-                  }}
-                  disabled={topics.length >= 3}
-                  className="px-6"
-                >
-                  Add
-                </Button>
+                <p className="text-xs text-muted-foreground mt-1.5">Required for users under 14 years old</p>
               </div>
-              <p className="text-xs text-muted-foreground mt-2">Select up to 3 topics</p>
-            </div>
-
-            <div>
-              <Label htmlFor="description" className="text-base font-semibold">
-                Problem Description (Optional)
-              </Label>
-              <Textarea
-                id="description"
-                placeholder="Briefly describe what you're stuck on..."
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="mt-2 min-h-28 resize-none"
-              />
-            </div>
-
-            <div>
-              <Label className="text-base font-semibold">Upload Screenshot (Optional)</Label>
-              <div className="mt-2">
-                {screenshot ? (
-                  <div className="flex items-center gap-3 p-4 border-2 border-primary/30 bg-primary/5 rounded-xl">
-                    <div className="flex-1 text-sm font-medium truncate">{screenshot.name}</div>
-                    <Button variant="ghost" size="sm" onClick={() => setScreenshot(null)}>
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ) : (
-                  <label className="flex flex-col items-center justify-center h-36 border-2 border-dashed border-border rounded-xl cursor-pointer hover:border-primary/50 hover:bg-primary/5 transition-all">
-                    <Upload className="h-10 w-10 text-muted-foreground mb-3" />
-                    <span className="text-sm font-medium mb-1">Click to upload or drag and drop</span>
-                    <span className="text-xs text-muted-foreground">PNG, JPG up to 10MB</span>
-                    <input type="file" className="hidden" accept="image/*" onChange={handleScreenshotUpload} />
-                  </label>
-                )}
-              </div>
-            </div>
+            )}
 
             <Button
-              className="w-full shadow-lg hover:shadow-xl transition-all"
+              className="w-full shadow-md hover:shadow-lg transition-all"
               size="lg"
               onClick={() => setStep(2)}
-              disabled={!school || !courseCode}
+              disabled={!fullName || !email || !age || (isUnder14 && !parentEmail)}
             >
-              Continue to Payment
+              Continue
             </Button>
           </div>
         )}
@@ -196,82 +164,130 @@ export function StudentOnboardingForm() {
           <div className="space-y-6 animate-scale-in">
             <div className="text-center mb-8">
               <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 mb-4">
-                <CreditCard className="h-8 w-8 text-primary" />
+                <GraduationCap className="h-8 w-8 text-primary" />
               </div>
-              <h2 className="text-2xl font-bold mb-2">Secure payment</h2>
-              <p className="text-sm text-muted-foreground">You'll only be charged for time used. Cancel anytime.</p>
+              <h2 className="text-2xl font-bold mb-2">Your education level</h2>
+              <p className="text-sm text-muted-foreground">Help us match you with the right tutors</p>
             </div>
 
-            <Card className="p-6 bg-gradient-to-br from-primary/10 to-accent/5 border-primary/30 shadow-md">
-              <div className="space-y-3 text-sm">
-                <div className="flex justify-between items-center">
-                  <span className="text-muted-foreground">Rate:</span>
-                  <span className="font-bold text-lg text-primary">$1.25/minute</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-muted-foreground">Minimum:</span>
-                  <span className="font-semibold">5 minutes ($6.25)</span>
-                </div>
-                <div className="h-px bg-border my-2" />
-                <div className="flex justify-between items-center">
-                  <span className="text-muted-foreground">Authorization hold:</span>
-                  <span className="font-semibold">$25.00</span>
-                </div>
-              </div>
-            </Card>
+            <div>
+              <Label htmlFor="educationLevel">What level of education are you at?</Label>
+              <Select value={educationLevel} onValueChange={setEducationLevel}>
+                <SelectTrigger id="educationLevel" className="mt-2">
+                  <SelectValue placeholder="Select your education level" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="highschool">High School</SelectItem>
+                  <SelectItem value="uni">University</SelectItem>
+                  <SelectItem value="past-highschool">Past High School</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-            <div className="space-y-4">
-              <div>
-                <Label htmlFor="card" className="text-base font-semibold">
-                  Card Number
+            {educationLevel && getYearOptions().length > 0 && (
+              <div className="animate-scale-in">
+                <Label htmlFor="specificYear">
+                  {educationLevel === "highschool" ? "What grade are you in?" : "What year are you in?"}
                 </Label>
-                <Input id="card" placeholder="4242 4242 4242 4242" className="mt-2 h-12" />
+                <Select value={specificYear} onValueChange={setSpecificYear}>
+                  <SelectTrigger id="specificYear" className="mt-2">
+                    <SelectValue placeholder={`Select your ${educationLevel === "highschool" ? "grade" : "year"}`} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {getYearOptions().map((option) => (
+                      <SelectItem key={option} value={option}>
+                        {option}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="expiry" className="text-base font-semibold">
-                    Expiry
-                  </Label>
-                  <Input id="expiry" placeholder="MM/YY" className="mt-2 h-12" />
-                </div>
-                <div>
-                  <Label htmlFor="cvc" className="text-base font-semibold">
-                    CVC
-                  </Label>
-                  <Input id="cvc" placeholder="123" className="mt-2 h-12" />
-                </div>
-              </div>
-            </div>
+            )}
 
-            <div className="bg-muted/50 p-5 rounded-xl text-sm border border-border/50">
-              <p className="text-muted-foreground leading-relaxed">
-                Your payment is held in escrow and only released after the session. You can dispute charges within 24
-                hours. All payments are secured by Stripe.
-              </p>
-            </div>
+            {educationLevel && (educationLevel === "past-highschool" || educationLevel === "other") && (
+              <div className="animate-scale-in">
+                <Label htmlFor="specificYearText">Please specify (optional)</Label>
+                <Input
+                  id="specificYearText"
+                  placeholder="e.g., Working professional, Self-learner"
+                  value={specificYear}
+                  onChange={(e) => setSpecificYear(e.target.value)}
+                  className="mt-2"
+                />
+              </div>
+            )}
 
             <div className="flex gap-3">
-              <Button variant="outline" className="flex-1 bg-background hover:bg-muted h-12" onClick={() => setStep(1)}>
+              <Button variant="outline" className="flex-1 bg-background hover:bg-muted" onClick={() => setStep(1)}>
                 Back
               </Button>
               <Button
-                className="flex-1 shadow-lg hover:shadow-xl transition-all h-12 text-base"
-                onClick={() => {
-                  setPaymentSetup(true)
-                  handleFindTutor()
-                }}
+                className="flex-1 shadow-md hover:shadow-lg transition-all"
+                onClick={() => setStep(3)}
+                disabled={!educationLevel}
               >
-                <Zap className="mr-2 h-5 w-5" />
-                Find Tutor Now
+                Continue
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="space-y-6 animate-scale-in">
+            <div className="text-center mb-8">
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 mb-4">
+                <BookOpen className="h-8 w-8 text-primary" />
+              </div>
+              <h2 className="text-2xl font-bold mb-2">What subjects do you need help with?</h2>
+              <p className="text-sm text-muted-foreground">Select all that apply</p>
+            </div>
+
+            <div className="space-y-3 max-h-96 overflow-y-auto pr-2">
+              {subjects.map((subject) => (
+                <Card
+                  key={subject}
+                  className={`p-4 cursor-pointer transition-all hover:scale-[1.02] ${
+                    selectedSubjects.includes(subject)
+                      ? "border-primary bg-primary/10 shadow-md"
+                      : "hover:border-primary/50 hover:shadow-sm"
+                  }`}
+                  onClick={() => toggleSubject(subject)}
+                >
+                  <div className="flex items-center gap-3">
+                    <Checkbox
+                      checked={selectedSubjects.includes(subject)}
+                      onCheckedChange={() => toggleSubject(subject)}
+                      className="pointer-events-none"
+                    />
+                    <Label className="cursor-pointer font-medium flex-1">{subject}</Label>
+                  </div>
+                </Card>
+              ))}
+            </div>
+
+            <Card className="p-4 bg-muted/50">
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                Don't worry, you can always update your preferences later or request help in other subjects.
+              </p>
+            </Card>
+
+            <div className="flex gap-3">
+              <Button variant="outline" className="flex-1 bg-background hover:bg-muted" onClick={() => setStep(2)}>
+                Back
+              </Button>
+              <Button
+                className="flex-1 shadow-lg hover:shadow-xl transition-all"
+                size="lg"
+                onClick={handleComplete}
+                disabled={selectedSubjects.length === 0}
+              >
+                Complete Signup
               </Button>
             </div>
           </div>
         )}
       </Card>
-
-      {showMatching && (
-        <MatchingModal school={school} courseCode={courseCode} topics={topics} onClose={() => setShowMatching(false)} />
-      )}
-    </>
+    </div>
   )
 }

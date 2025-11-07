@@ -5,7 +5,7 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import Image from "next/image"
 
-export function Header({ onJoinWaitlist }: { onJoinWaitlist: () => void }) {
+export function Header() {
   const [scrolled, setScrolled] = useState(false)
 
   useEffect(() => {
@@ -24,6 +24,7 @@ export function Header({ onJoinWaitlist }: { onJoinWaitlist: () => void }) {
     >
       <div className="container mx-auto px-6 lg:px-12 h-full">
         <div className="flex h-full items-center justify-between">
+          {/* Child 1: Logo (will be on the left) */}
           <Link href="/" className="flex items-center gap-2 group">
             <Image
               src="/tuno-logo.png"
@@ -35,28 +36,31 @@ export function Header({ onJoinWaitlist }: { onJoinWaitlist: () => void }) {
             />
           </Link>
 
+          {/* Child 2: Buttons (will be on the right) */}
           <div className="flex items-center gap-3">
-            <Link href="/apply">
+            <Link href="/login">
               <Button
-                size="lg"
-                variant="outline"
-                className={`rounded-full px-6 border-2 border-foreground/20 hover:border-foreground/40 hover:bg-foreground/5 hover:scale-105 transition-all duration-300 font-semibold ${
-                  scrolled ? "h-10 text-sm" : "h-11 text-base"
+                size="sm"
+                variant="ghost"
+                className={`rounded-full px-4 border-2 border-foreground/10 hover:border-foreground/30 transition-all duration-300 font-medium ${
+                  scrolled ? "h-8 text-sm" : "h-10 text-base"
                 }`}
               >
-                Apply
+                Log in
               </Button>
             </Link>
 
-            <Button
-              size="lg"
-              onClick={onJoinWaitlist}
-              className={`rounded-full px-6 bg-foreground text-background hover:bg-foreground/90 hover:scale-105 hover:shadow-2xl transition-all duration-300 font-semibold ${
-                scrolled ? "h-10 text-sm" : "h-11 text-base"
-              }`}
-            >
-              Join the Waitlist
-            </Button>
+            <Link href="/onboarding">
+              <Button
+                size="sm"
+                variant="ghost"
+                className={`rounded-full px-4 border-2 border-foreground/10 hover:border-foreground/30 transition-all duration-300 font-medium ${
+                  scrolled ? "h-8 text-sm" : "h-10 text-base"
+                }`}
+              >
+                Sign up
+              </Button>
+            </Link>
           </div>
         </div>
       </div>

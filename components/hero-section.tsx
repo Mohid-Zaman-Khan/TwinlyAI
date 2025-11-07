@@ -2,6 +2,7 @@
 
 import type React from "react"
 import { useState, useEffect, useRef } from "react"
+import { useRouter } from "next/navigation"
 import {
   ImageIcon,
   BookOpen,
@@ -17,11 +18,15 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
-export function HeroSection({ onJoinWaitlist }: { onJoinWaitlist: () => void }) {
+export function HeroSection() {
   const [query, setQuery] = useState("")
   const [subject, setSubject] = useState("")
   const [level, setLevel] = useState("")
-  const [selectedBlock, setSelectedBlock] = useState<"15" | "30" | "60">("15")
+  const [hasButtonAppeared, setHasButtonAppeared] = useState(false)
+  
+  // New state to control the pricing bar visibility
+  const [isPricingVisible, setIsPricingVisible] = useState(false)
+
   const heroRef = useRef<HTMLElement>(null)
   const lightingRef = useRef<HTMLDivElement>(null)
   const lastUpdate = useRef(0)
@@ -29,6 +34,9 @@ export function HeroSection({ onJoinWaitlist }: { onJoinWaitlist: () => void }) 
   const [currentPhraseIndex, setCurrentPhraseIndex] = useState(0)
   const [isTransitioning, setIsTransitioning] = useState(false)
   const [isDesktop, setIsDesktop] = useState(false)
+  
+  // Initialize the router
+  const router = useRouter()
 
   const phrases = [
     "Stuck at 11:43 P.M?",
@@ -92,9 +100,18 @@ export function HeroSection({ onJoinWaitlist }: { onJoinWaitlist: () => void }) 
     return () => window.removeEventListener("scroll", handleScroll)
   }, [])
 
+  // New useEffect to check if the button should appear permanently
+  useEffect(() => {
+    if (!hasButtonAppeared && (query.trim() !== "" || subject !== "" || level !== "")) {
+      setHasButtonAppeared(true)
+    }
+  }, [query, subject, level, hasButtonAppeared])
+
+  // UPDATED: This now prevents default and shows the pricing bar
   const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    onJoinWaitlist()
+    e.preventDefault() // Prevents the form from reloading the page
+    setIsPricingVisible(true) // Show the pricing bar
+    console.log("Showing pricing for:", { query, subject, level })
   }
 
   const floatingIcons = [
@@ -107,14 +124,21 @@ export function HeroSection({ onJoinWaitlist }: { onJoinWaitlist: () => void }) 
     { Icon: Globe, top: "80%", right: "20%", delay: "3s", size: 42 },
     { Icon: Microscope, top: "20%", left: "20%", delay: "3.5s", size: 44 },
   ]
+  
+  // Data for the three pricing columns
+  const pricingOptions = [
+    { title: "Quick Sip", price: "$8", subtext: "for 15 min ($0.53/m)" },
+    { title: "Standard", price: "$14", subtext: "for 30 min ($0.47/m)" },
+    { title: "Deep Dive", price: "$24", subtext: "for 60 min ($0.40/m)" },
+  ]
 
   return (
     <section
       ref={heroRef}
       className="relative min-h-screen flex items-center justify-center overflow-hidden bg-background pt-20"
     >
+      {/* ... (all the existing background/floating icon JSX is unchanged) ... */}
       {isDesktop && <div ref={lightingRef} className="pointer-events-none absolute inset-0 opacity-30" />}
-
       {isDesktop && (
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           {floatingIcons.map(({ Icon, top, left, right, delay, size }, index) => (
@@ -138,7 +162,7 @@ export function HeroSection({ onJoinWaitlist }: { onJoinWaitlist: () => void }) 
       )}
 
       <div className="relative z-10 text-center container mx-auto px-4 sm:px-6 max-w-7xl">
-        {/* rotating phrase */}
+        {/* ... (h1, p, rotating phrases are unchanged) ... */}
         <div className="relative h-7 sm:h-8 md:h-10 mb-3 sm:mb-4 overflow-hidden">
           <p
             className={`text-base sm:text-lg md:text-xl lg:text-2xl text-foreground/70 font-semibold tracking-wide absolute inset-0 flex items-center justify-center transition-all duration-300 ${
@@ -148,7 +172,6 @@ export function HeroSection({ onJoinWaitlist }: { onJoinWaitlist: () => void }) 
             {phrases[currentPhraseIndex]}
           </p>
         </div>
-
         <h1
           className="text-4xl md:text-6xl lg:text-7xl xl:text-8xl font-bold tracking-tight mb-5 md:mb-6 animate-fade-up text-foreground/90"
           style={{ animationDelay: "0.1s" }}
@@ -157,7 +180,6 @@ export function HeroSection({ onJoinWaitlist }: { onJoinWaitlist: () => void }) 
           <br />
           &ldquo;ohhh i get it&rdquo;
         </h1>
-
         <p
           className="text-sm sm:text-base md:text-lg lg:text-xl text-foreground/70 mb-8 md:mb-12 max-w-3xl mx-auto font-medium animate-fade-up"
           style={{ animationDelay: "0.2s" }}
@@ -165,6 +187,7 @@ export function HeroSection({ onJoinWaitlist }: { onJoinWaitlist: () => void }) 
           Connect with verified tutors in ~30 seconds. Pay only for the time you use.
         </p>
 
+        {/* The form now triggers the pricing bar */}
         <form
           onSubmit={handleSubmit}
           className="w-full max-w-[1400px] mx-auto animate-fade-up"
@@ -220,57 +243,50 @@ export function HeroSection({ onJoinWaitlist }: { onJoinWaitlist: () => void }) 
                         </SelectContent>
                       </Select>
                     </div>
-
-                    {/* block pricing buttons */}
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedBlock("15")}
-                        className={`px-3 py-1.5 rounded-full text-sm font-medium transition-all border ${
-                          selectedBlock === "15"
-                            ? "bg-foreground text-background border-foreground"
-                            : "bg-background/40 text-foreground/70 border-border hover:border-foreground/40"
-                        }`}
-                      >
-                        $8 / 15m
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedBlock("30")}
-                        className={`px-3 py-1.5 rounded-full text-sm font-medium transition-all border ${
-                          selectedBlock === "30"
-                            ? "bg-foreground text-background border-foreground"
-                            : "bg-background/40 text-foreground/70 border-border hover:border-foreground/40"
-                        }`}
-                      >
-                        $14 / 30m
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedBlock("60")}
-                        className={`px-3 py-1.5 rounded-full text-sm font-medium transition-all border ${
-                          selectedBlock === "60"
-                            ? "bg-foreground text-background border-foreground"
-                            : "bg-background/40 text-foreground/70 border-border hover:border-foreground/40"
-                        }`}
-                      >
-                        $24 / 60m
-                      </button>
-                    </div>
                   </div>
                 </div>
               </div>
             </div>
+          </div>
 
+          {/* "Get Help Now" BUTTON with hover effects and persistent logic */}
+          {hasButtonAppeared && (
+            <div className="relative group w-full max-w-xs mx-auto mt-6 animate-fade-up">
+              <div className="absolute -inset-1 bg-primary/20 rounded-full blur-2xl group-hover:blur-3xl opacity-70 group-hover:opacity-100 transition-all duration-500" />
+              <Button
+                type="submit" // This will now trigger handleSubmit
+                className="relative w-full rounded-full h-12 text-lg font-semibold shadow-2xl hover:shadow-3xl hover:scale-[1.02] transition-all duration-500"
+              >
+                Get Help Now
+              </Button>
+            </div>
+          )}
+        </form>
+      </div>
+
+      {/* NEW INTERACTIVE PRICING BAR (MOVED TO TOP) */}
+      <div
+        className={`fixed top-0 left-0 right-0 z-50 flex justify-center items-start gap-2 md:gap-6 p-4 pb-10 bg-gradient-to-b from-background via-background to-transparent transition-transform duration-500 ease-out ${
+          isPricingVisible ? "translate-y-0" : "-translate-y-full"
+        }`}
+      >
+        {pricingOptions.map((option) => (
+          <div
+            key={option.title}
+            className="bg-card border-2 border-border rounded-b-2xl shadow-2xl p-4 md:p-6 w-1/3 max-w-[280px] text-center transition-all hover:scale-105 hover:border-primary"
+          >
+            <h3 className="text-lg md:text-xl font-bold mb-1">{option.title}</h3>
+            <p className="text-2xl md:text-3xl font-bold mb-1">{option.price}</p>
+            <p className="text-xs md:text-sm text-muted-foreground mb-4">{option.subtext}</p>
             <Button
-              type="submit"
-              size="lg"
-              className="rounded-full h-12 md:h-[88px] px-6 md:px-8 bg-foreground text-background hover:bg-foreground/90 hover:scale-105 hover:shadow-2xl transition-all duration-300 shadow-lg font-semibold text-base whitespace-nowrap w-full md:w-auto"
+              type="button" // Important: type="button" so it doesn't resubmit the form
+              onClick={() => router.push('/onboarding')} // Redirects to sign up
+              className="w-full"
             >
-              Join the Waitlist
+              Select
             </Button>
           </div>
-        </form>
+        ))}
       </div>
     </section>
   )

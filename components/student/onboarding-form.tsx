@@ -179,7 +179,6 @@ export function StudentOnboardingForm() {
                 <SelectContent>
                   <SelectItem value="highschool">High School</SelectItem>
                   <SelectItem value="uni">University</SelectItem>
-                  <SelectItem value="past-highschool">Past High School</SelectItem>
                   <SelectItem value="other">Other</SelectItem>
                 </SelectContent>
               </Select>

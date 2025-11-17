@@ -1,456 +1,419 @@
-"use client"
+"use client";
 
-import type React from "react"
-import Image from "next/image"
-import { useState } from "react"
-import { Card } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Switch } from "@/components/ui/switch"
-import { Textarea } from "@/components/ui/textarea"
-import { Plus, MessageSquare, Settings, Send, Star, CreditCard, Paperclip, Clock, DollarSign } from "lucide-react"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { TooltipProvider } from "@/components/ui/tooltip"
+import React, { useEffect, useState, useRef } from 'react';
+import Vapi from '@vapi-ai/web';
 
-// --- Mock Data ---
-const pastStudentSessions = [
+// --- Types ---
+interface Session {
+  id: string;
+  tutor: string;
+  subject: string;
+  topic: string;
+  date: string;
+  duration: string;
+  cost: string;
+  rating: number;
+  history?: Message[];
+}
+
+interface Message {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+// --- Past Sessions Data ---
+const pastSessions: Session[] = [
   {
     id: "1",
-    tutor: "David L.",
+    tutor: "Llama 3.3 70B",
     subject: "Computer Science",
     topic: "Algorithm Complexity",
     date: "2024-01-15",
     duration: "23 min",
-    cost: "$8.00",
+    cost: "$0.80",
     rating: 5,
+    history: [
+      { role: 'user', content: 'Can you explain Big O notation?' },
+      { role: 'assistant', content: 'For sure! Think of it like..."' }
+    ]
   },
   {
     id: "2",
-    tutor: "Sarah K.",
+    tutor: "Llama 3.3 70B",
     subject: "Mathematics",
     topic: "Integration by Parts",
     date: "2024-01-14",
     duration: "30 min",
-    cost: "$12.00",
+    cost: "$1.20",
     rating: 4,
+    history: [
+      { role: 'user', content: 'I am stuck on this integral...' },
+      { role: 'assistant', content: 'Ah, that one looks tricky. Let\'s try integration by parts.' }
+    ]
   },
-  {
-    id: "3",
-    tutor: "Michael R.",
-    subject: "Physics",
-    topic: "Quantum Mechanics",
-    date: "2024-01-12",
-    duration: "30 min",
-    cost: "$12.00",
-    rating: 5,
-  },
-]
+];
 
-// --- Main Dashboard Component ---
+// --- VAPI INITIALIZATION ---
+const VAPI_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPI_PUBLIC_KEY || '';
+const VAPI_ASSISTANT_ID = process.env.NEXT_PUBLIC_VAPI_ASSISTANT_ID || '';
+const vapi = new Vapi(VAPI_PUBLIC_KEY);
 
-export function StudentDashboard() {
-  const [selectedSession, setSelectedSession] = useState<string | null>(null)
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false)
-  const [question, setQuestion] = useState("")
-  const [subject, setSubject] = useState("")
-  const [duration, setDuration] = useState("")
-  const [attachedFiles, setAttachedFiles] = useState<File[]>([])
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false)
-  const [isSidebarHovering, setIsSidebarHovering] = useState(false)
-  const [hoveredId, setHoveredId] = useState<string | null>(null)
+// --- Dashboard Component ---
+const Dashboard: React.FC = () => {
+  // State
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [showSettings, setShowSettings] = useState(false);
+  const [activeSession, setActiveSession] = useState<Session | null>(null);
+  const [chatHistory, setChatHistory] = useState<Message[]>([]);
+  const [currentMessage, setCurrentMessage] = useState("");
+  const [isRecording, setIsRecording] = useState(false);
+  const [isAiSpeaking, setIsAiSpeaking] = useState(false);
+  const [isCallActive, setIsCallActive] = useState(false);
+  
+  const chatHistoryRef = useRef<HTMLDivElement>(null);
 
-  const sidebarMode: SidebarMode = isSidebarOpen ? "open" : isSidebarHovering ? "hover" : "closed"
+  // Effects
+  useEffect(() => {
+    const animeScript = document.createElement('script');
+    animeScript.src = "https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js";
+    animeScript.async = true;
+    document.body.appendChild(animeScript);
 
-  const handleFileAttach = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      setAttachedFiles(Array.from(e.target.files))
+    const typedScript = document.createElement('script');
+    typedScript.src = "https://cdn.jsdelivr.net/npm/typed.js@2.0.12";
+    typedScript.async = true;
+    document.body.appendChild(typedScript);
+    
+    // VAPI EVENT LISTENERS
+    vapi.on('call-start', () => {
+      setIsAiSpeaking(false);
+      setIsCallActive(true);
+    });
+
+    vapi.on('call-end', () => {
+      setIsAiSpeaking(false);
+      setIsCallActive(false);
+      setIsRecording(false);
+    });
+
+    vapi.on('speech-start', () => {
+      setIsAiSpeaking(true);
+    });
+
+    vapi.on('speech-end', () => {
+      setIsAiSpeaking(false);
+    });
+
+    vapi.on('message', (message) => {
+      if (message.type === 'transcript' && message.role === 'user' && message.transcriptType === 'final') {
+        setChatHistory(prev => [...prev, { role: 'user', content: message.transcript }]);
+      } else if (message.type === 'transcript' && message.role === 'assistant' && message.transcriptType === 'final') {
+        setChatHistory(prev => [...prev, { role: 'assistant', content: message.transcript }]);
+      }
+    });
+
+    vapi.on('error', (e) => {
+      console.error(e);
+      setIsCallActive(false);
+      setIsAiSpeaking(false);
+    });
+    
+    return () => {
+      if (document.body.contains(animeScript)) {
+        document.body.removeChild(animeScript);
+      }
+      if (document.body.contains(typedScript)) {
+        document.body.removeChild(typedScript);
+      }
+      vapi.removeAllListeners();
     }
-  }
+  }, []);
 
-  const handleSubmit = () => {
-    console.log("[v0] Submitting question:", { question, subject, duration, files: attachedFiles })
-    // Reset form
-    setQuestion("")
-    setSubject("")
-    setDuration("")
-    setAttachedFiles([])
-  }
+  // Auto-scroll chat
+  useEffect(() => {
+    if (chatHistoryRef.current) {
+      chatHistoryRef.current.scrollTop = chatHistoryRef.current.scrollHeight;
+    }
+  }, [chatHistory]);
 
-  const widthClass = isSidebarOpen ? "w-72" : isSidebarHovering ? "w-48" : "w-20"
-  const marginClass = isSidebarOpen ? "ml-72" : isSidebarHovering ? "ml-48" : "ml-20"
+  // Handlers
+  const handleStartSession = () => {
+    setActiveSession(null);
+    setChatHistory([
+      { role: 'assistant', content: 'Hey there! I\'m Twinly. What subject are we tackling today?' }
+    ]);
+    vapi.start(VAPI_ASSISTANT_ID);
+  };
+
+  const handleEndSession = () => {
+    vapi.stop();
+    setChatHistory([]);
+  };
+
+  const handleSendMessage = () => {
+    if (!currentMessage.trim()) return;
+
+    // Start session if not active
+    if (!isCallActive) {
+      handleStartSession();
+    }
+
+    const newUserMessage: Message = { role: 'user', content: currentMessage };
+    setChatHistory(prev => [...prev, newUserMessage]);
+    const messageToSend = currentMessage;
+    setCurrentMessage("");
+    
+    // Send message after a short delay to ensure session is started
+    setTimeout(() => {
+      vapi.send({ type: 'add-message', message: { role: 'user', content: messageToSend } });
+    }, 100);
+  };
+  
+  const handlePushToTalkStart = () => {
+    if (!isCallActive) handleStartSession();
+    setIsRecording(true);
+    vapi.setMuted(false);
+  };
+  
+  const handlePushToTalkEnd = () => {
+    setIsRecording(false);
+    vapi.setMuted(true);
+  };
+
+  const handleSelectPastSession = (session: Session) => {
+    if (isCallActive) handleEndSession();
+    setActiveSession(session);
+    setChatHistory(session.history || []);
+  };
+
+  const handleNewChat = () => {
+    if (isCallActive) handleEndSession();
+    setActiveSession(null);
+    setChatHistory([]);
+  };
 
   return (
-    <TooltipProvider>
-      <div className="flex h-screen bg-background">
-        <nav
-          onMouseEnter={() => setIsSidebarHovering(true)}
-          onMouseLeave={() => {
-            setIsSidebarHovering(false)
-            setHoveredId(null)
-          }}
-          className={`fixed top-0 left-0 h-full bg-card border-r flex flex-col z-10 transition-all duration-500 ease-in-out ${widthClass}`}
-        >
-          <div
-            className="p-4 h-16 border-b flex items-center justify-center cursor-pointer"
-            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            onMouseEnter={() => setHoveredId("logo")}
-            onMouseLeave={() => {
-              if (!isSidebarHovering) setHoveredId(null)
-            }}
+    <div className="flex h-[calc(100vh-4rem)] bg-[#343541] text-white">
+      {/* Left Sidebar - Past Sessions */}
+      <aside className={`${sidebarOpen ? 'w-64' : 'w-16'} bg-[#202123] border-r border-gray-700 flex flex-col transition-all duration-300`}>
+        {/* New Chat Button */}
+        <div className="p-3 border-b border-gray-700">
+          <button
+            onClick={handleNewChat}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-700 transition-colors ${
+              !sidebarOpen ? 'justify-center' : ''
+            }`}
           >
-            <div className="flex items-center transition-all duration-500 ease-in-out">
-              <Image src="/tuno-logo.webp" alt="Tuno" width={32} height={32} className="flex-shrink-0" />
-            </div>
-          </div>
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            {sidebarOpen && <span className="text-sm font-medium">New chat</span>}
+          </button>
+        </div>
 
-          {/* New Session Button */}
-          <div className="p-4 border-b">
-            <Button
-              className={`w-full transition-all duration-500 ease-in-out hover:bg-accent ${isSidebarOpen ? "justify-start gap-2" : "justify-center"}`}
-              onClick={() => setSelectedSession(null)}
-            >
-              <Plus className="h-4 w-4" />
-              {isSidebarOpen && <span>New Session</span>}
-            </Button>
-          </div>
-
-          {/* Session History */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-2">
-            {isSidebarOpen && <h3 className="text-sm font-medium text-muted-foreground mb-3">Recent Sessions</h3>}
-            {pastStudentSessions.map((session) => (
-              <button
-                key={session.id}
-                onClick={() => setSelectedSession(session.id)}
-                className={`w-full text-left p-3 rounded-lg transition-all duration-500 ease-in-out ${
-                  selectedSession === session.id ? "bg-secondary" : "hover:bg-secondary/50"
-                }`}
-              >
-                {isSidebarOpen ? (
-                  <>
-                    <div className="font-medium text-sm truncate">{session.topic}</div>
-                    <div className="text-xs text-muted-foreground mt-1">
-                      {session.subject} • {session.date}
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex justify-center">
-                    <MessageSquare className="h-4 w-4" />
-                  </div>
-                )}
-              </button>
-            ))}
-          </div>
-
-          {/* Settings Button */}
-          <div className="p-4 border-t">
-            <Button
-              variant="ghost"
-              className={`w-full overflow-hidden transition-all duration-500 ease-in-out hover:bg-accent ${!isSidebarOpen && hoveredId === "settings" ? "justify-start px-3" : "justify-center"}`}
-              onClick={() => setIsSettingsOpen(true)}
-              onMouseEnter={() => setHoveredId("settings")}
-              onMouseLeave={() => setHoveredId(null)}
-            >
-              <div
-                className={`flex items-center transition-all duration-500 ease-in-out ${!isSidebarOpen && hoveredId === "settings" ? "-translate-x-1.5" : "translate-x-0"}`}
-              >
-                <Settings className="h-4 w-4" />
-                <span
-                  className={`ml-2 text-sm whitespace-nowrap overflow-hidden transition-all duration-500 ease-in-out ${
-                    !isSidebarOpen && hoveredId === "settings" ? "max-w-[12rem] opacity-100" : "max-w-0 opacity-0"
-                  }`}
-                >
-                  Settings
-                </span>
-              </div>
-            </Button>
-          </div>
-        </nav>
-
-        {/* Main Content Area */}
-        <main className={`flex-1 flex flex-col transition-all duration-500 ease-in-out ${marginClass}`}>
-          {selectedSession ? (
-            <SessionView session={pastStudentSessions.find((s) => s.id === selectedSession)!} />
-          ) : (
-            <div className="flex-1 flex flex-col items-center justify-center p-8">
-              <div className="w-full max-w-3xl space-y-6">
-                <div className="text-center mb-8">
-                  <h1 className="text-4xl font-bold mb-2">Find a Tutor</h1>
-                  <p className="text-muted-foreground">
-                    Connect with verified tutors in ~30 seconds. Pay by the minute — only 40 cents.
-                  </p>
-                </div>
-
-                {/* Question Input */}
-                <Card className="p-6 space-y-4">
-                  <div>
-                    <Label htmlFor="question">What do you need help with?</Label>
-                    <Textarea
-                      id="question"
-                      placeholder="Describe your question or topic..."
-                      className="min-h-[120px] resize-none"
-                      value={question}
-                      onChange={(e) => setQuestion(e.target.value)}
-                    />
-                  </div>
-
-                  {/* Subject Selection */}
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <Label htmlFor="subject">Subject</Label>
-                      <Select value={subject} onValueChange={setSubject}>
-                        <SelectTrigger id="subject">
-                          <SelectValue placeholder="Select subject" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="math">Mathematics</SelectItem>
-                          <SelectItem value="science">Science</SelectItem>
-                          <SelectItem value="cs">Computer Science</SelectItem>
-                          <SelectItem value="english">English</SelectItem>
-                          <SelectItem value="history">History</SelectItem>
-                          <SelectItem value="physics">Physics</SelectItem>
-                          <SelectItem value="chemistry">Chemistry</SelectItem>
-                          <SelectItem value="biology">Biology</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div>
-                      <Label htmlFor="duration">Session Duration</Label>
-                      <Select value={duration} onValueChange={setDuration}>
-                        <SelectTrigger id="duration">
-                          <SelectValue placeholder="Select duration" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="15">15 minutes - $6.00</SelectItem>
-                          <SelectItem value="30">30 minutes - $12.00</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-
-                  {/* File Upload */}
-                  <div>
-                    <Label>Attach Files (Optional)</Label>
-                    <div className="mt-2">
-                      <input type="file" id="file-upload" className="hidden" multiple onChange={handleFileAttach} />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => document.getElementById("file-upload")?.click()}
-                        className="w-full"
-                      >
-                        <Paperclip className="h-4 w-4 mr-2" />
-                        {attachedFiles.length > 0
-                          ? `${attachedFiles.length} file(s) attached`
-                          : "Attach images or documents"}
-                      </Button>
-                    </div>
-                    {attachedFiles.length > 0 && (
-                      <div className="mt-2 space-y-1">
-                        {attachedFiles.map((file, i) => (
-                          <div key={i} className="text-sm text-muted-foreground flex items-center gap-2">
-                            <Paperclip className="h-3 w-3" />
-                            {file.name}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Submit Button */}
-                  <Button
-                    className="w-full"
-                    size="lg"
-                    onClick={handleSubmit}
-                    disabled={!question || !subject || !duration}
-                  >
-                    <Send className="h-4 w-4 mr-2" />
-                    Find Tutor Now
-                  </Button>
-                </Card>
-
-                {/* Info Cards */}
-                <div className="grid grid-cols-3 gap-4 mt-8">
-                  <Card className="p-4 text-center">
-                    <Clock className="h-6 w-6 mx-auto mb-2 text-primary" />
-                    <div className="text-sm font-medium">~30 Seconds</div>
-                    <div className="text-xs text-muted-foreground">Match Time</div>
-                  </Card>
-                  <Card className="p-4 text-center">
-                    <DollarSign className="h-6 w-6 mx-auto mb-2 text-primary" />
-                    <div className="text-sm font-medium">$0.40/min</div>
-                    <div className="text-xs text-muted-foreground">Simple Pricing</div>
-                  </Card>
-                  <Card className="p-4 text-center">
-                    <Star className="h-6 w-6 mx-auto mb-2 text-primary" />
-                    <div className="text-sm font-medium">Verified</div>
-                    <div className="text-xs text-muted-foreground">Expert Tutors</div>
-                  </Card>
-                </div>
-              </div>
+        {/* Sessions List */}
+        <div className="flex-1 overflow-y-auto p-2">
+          {sidebarOpen && (
+            <div className="text-xs font-semibold text-gray-400 uppercase px-3 py-2 mb-1">
+              Recent Sessions
             </div>
           )}
-        </main>
-
-        <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
-      </div>
-    </TooltipProvider>
-  )
-}
-
-// --- Session View Component ---
-function SessionView({ session }: { session: (typeof pastStudentSessions)[0] }) {
-  return (
-    <div className="flex-1 overflow-y-auto">
-      <div className="p-8 max-w-4xl mx-auto">
-        {/* Session Header */}
-        <div className="mb-6">
-          <div className="flex items-start justify-between mb-4">
-            <div>
-              <h1 className="text-3xl font-bold mb-2">{session.topic}</h1>
-              <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                <span>Tutor: {session.tutor}</span>
-                <span>•</span>
-                <span>{session.subject}</span>
-                <span>•</span>
-                <span>{new Date(session.date).toLocaleDateString()}</span>
-              </div>
-            </div>
-            <Badge variant="secondary">{session.duration}</Badge>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-1">
-              {Array.from({ length: session.rating }).map((_, i) => (
-                <Star key={i} className="h-4 w-4 fill-primary text-primary" />
-              ))}
-              {Array.from({ length: 5 - session.rating }).map((_, i) => (
-                <Star key={i} className="h-4 w-4 text-muted-foreground" />
-              ))}
-            </div>
-            <Badge variant="default">{session.cost}</Badge>
-          </div>
+          {pastSessions.map(session => (
+            <button
+              key={session.id}
+              onClick={() => handleSelectPastSession(session)}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-700 transition-colors mb-1 ${
+                activeSession?.id === session.id ? 'bg-gray-700' : ''
+              } ${!sidebarOpen ? 'justify-center' : ''}`}
+            >
+              <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+              </svg>
+              {sidebarOpen && (
+                <div className="flex-1 min-w-0 text-left">
+                  <div className="text-sm text-gray-200 truncate">{session.topic}</div>
+                  <div className="text-xs text-gray-400 truncate">{session.subject}</div>
+                </div>
+              )}
+            </button>
+          ))}
         </div>
 
-        {/* Session Content */}
-        <Card className="p-6 mb-6">
-          <h3 className="font-semibold mb-4">Session Notes</h3>
-          <div className="prose prose-sm max-w-none">
-            <p className="text-muted-foreground">
-              Session notes and transcript would appear here. This includes the conversation history, key concepts
-              discussed, and any resources shared during the tutoring session.
-            </p>
-          </div>
-        </Card>
+        {/* Toggle Sidebar */}
+        <div className="p-2 border-t border-gray-700">
+          <button
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-gray-700 transition-colors"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={sidebarOpen ? "M6 18L18 6M6 6l12 12" : "M4 6h16M4 12h16M4 18h16"} />
+            </svg>
+            {sidebarOpen && <span className="text-sm">Collapse</span>}
+          </button>
+        </div>
+      </aside>
 
-        {/* Recording Section */}
-        <Card className="p-6">
-          <h3 className="font-semibold mb-4">Session Recording</h3>
-          <div className="aspect-video bg-secondary rounded-lg flex items-center justify-center">
-            <div className="text-center text-muted-foreground">
-              <MessageSquare className="h-12 w-12 mx-auto mb-2" />
-              <p>Video recording available</p>
+      {/* Main Chat Area */}
+      <main className="flex-1 flex flex-col bg-[#343541] overflow-hidden">
+        {!activeSession && chatHistory.length === 0 ? (
+          // Empty State
+          <div className="flex-1 flex items-center justify-center">
+            <div className="text-center max-w-2xl px-4">
+              <h1 className="text-4xl font-bold mb-4 text-gray-100">Twinly</h1>
+              <p className="text-lg text-gray-400 mb-8">Your personal AI tutor. Ask me anything!</p>
             </div>
           </div>
-        </Card>
-      </div>
+        ) : (
+          // Chat Messages
+          <div ref={chatHistoryRef} className="flex-1 overflow-y-auto px-4 py-6">
+            <div className="max-w-3xl mx-auto space-y-6">
+              {chatHistory.map((msg, index) => (
+                <div
+                  key={index}
+                  className={`flex gap-4 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                >
+                  {msg.role === 'assistant' && (
+                    <div className="w-8 h-8 rounded-full bg-gray-600 flex items-center justify-center flex-shrink-0">
+                      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                      </svg>
+                    </div>
+                  )}
+                  <div
+                    className={`max-w-[85%] rounded-2xl px-4 py-3 ${
+                      msg.role === 'user'
+                        ? 'bg-gray-700 text-gray-100'
+                        : 'bg-[#444654] text-gray-100'
+                    }`}
+                  >
+                    <div className="prose prose-invert max-w-none">
+                      <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+                    </div>
+                  </div>
+                  {msg.role === 'user' && (
+                    <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center flex-shrink-0">
+                      <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                      </svg>
+                    </div>
+                  )}
+                </div>
+              ))}
+              {isAiSpeaking && (
+                <div className="flex gap-4 justify-start">
+                  <div className="w-8 h-8 rounded-full bg-gray-600 flex items-center justify-center flex-shrink-0">
+                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                    </svg>
+                  </div>
+                  <div className="bg-[#444654] rounded-2xl px-4 py-3">
+                    <div className="flex gap-1">
+                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Input Area */}
+        <div className="border-t border-gray-700 bg-[#343541] px-4 py-4">
+          <div className="max-w-3xl mx-auto">
+            <div className="flex items-end gap-3">
+              {/* Text Input */}
+              <div className="flex-1 relative">
+                <input
+                  type="text"
+                  value={currentMessage}
+                  onChange={(e) => setCurrentMessage(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendMessage();
+                    }
+                  }}
+                  placeholder="Message Twinly..."
+                  className="w-full bg-[#40414f] text-gray-100 rounded-lg px-4 py-3 pr-12 focus:outline-none focus:ring-2 focus:ring-gray-600"
+                />
+                <button
+                  onClick={handleSendMessage}
+                  disabled={!currentMessage.trim()}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-gray-400 hover:text-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                  </svg>
+                </button>
+              </div>
+
+              {/* Push-to-Talk Mic Button */}
+              <button
+                onMouseDown={handlePushToTalkStart}
+                onMouseUp={handlePushToTalkEnd}
+                onMouseLeave={handlePushToTalkEnd}
+                onTouchStart={(e) => {
+                  e.preventDefault();
+                  handlePushToTalkStart();
+                }}
+                onTouchEnd={(e) => {
+                  e.preventDefault();
+                  handlePushToTalkEnd();
+                }}
+                className={`flex items-center justify-center w-11 h-11 rounded-lg transition-all ${
+                  isRecording
+                    ? 'bg-red-600 hover:bg-red-700 animate-pulse'
+                    : 'bg-gray-700 hover:bg-gray-600'
+                }`}
+                title="Hold to talk (Push-to-talk)"
+              >
+                <svg
+                  className={`w-5 h-5 ${isRecording ? 'text-white' : 'text-gray-300'}`}
+                  fill="currentColor"
+                  viewBox="0 0 20 20"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8a1 1 0 10-2 0A5 5 0 015 8a1 1 0 00-2 0 7.001 7.001 0 006 6.93V17H6a1 1 0 100 2h8a1 1 0 100-2h-3v-2.07z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+              </button>
+            </div>
+            <div className="mt-2 text-xs text-gray-500 text-center">
+              {isRecording ? 'Recording... Release to send' : 'Type a message or hold the mic button to talk'}
+            </div>
+          </div>
+        </div>
+      </main>
+
+      {/* Settings Modal */}
+      {showSettings && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-[#202123] rounded-lg max-w-2xl w-full max-h-[80vh] overflow-y-auto border border-gray-700">
+            <div className="p-6 border-b border-gray-700">
+              <div className="flex items-center justify-between">
+                <h2 className="text-2xl font-bold text-gray-100">Settings</h2>
+                <button
+                  onClick={() => setShowSettings(false)}
+                  className="text-gray-400 hover:text-gray-200"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div className="p-6">
+              <p className="text-gray-400">Settings content goes here...</p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
-  )
-}
+  );
+};
 
-// --- Settings Modal Component ---
-function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
-  return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Settings</DialogTitle>
-          <DialogDescription>Manage your account and preferences</DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-6 py-4">
-          <Card className="p-6">
-            <h3 className="text-lg font-semibold mb-4">Profile</h3>
-            <div className="space-y-4">
-              <div>
-                <Label htmlFor="name">Full Name</Label>
-                <Input id="name" defaultValue="Alex Johnson" />
-              </div>
-              <div>
-                <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" defaultValue="alex.j@school.edu" />
-              </div>
-              <div>
-                <Label htmlFor="age">Age</Label>
-                <Input id="age" type="number" defaultValue="19" />
-              </div>
-              <Button>Save Profile</Button>
-            </div>
-          </Card>
-
-          <Card className="p-6">
-            <h3 className="text-lg font-semibold mb-4">Payment Method</h3>
-            <div className="space-y-4">
-              <div className="flex items-center gap-3 p-3 border rounded-lg bg-secondary/50">
-                <CreditCard className="h-5 w-5" />
-                <span className="font-mono">**** **** **** 4242</span>
-                <span className="ml-auto text-sm text-muted-foreground">Expires 12/26</span>
-              </div>
-              <Button variant="outline">Update Payment</Button>
-            </div>
-          </Card>
-
-          <Card className="p-6">
-            <h3 className="text-lg font-semibold mb-4">Notifications</h3>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="promo-emails" className="font-normal">
-                  Promotional Emails
-                </Label>
-                <Switch id="promo-emails" defaultChecked />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label htmlFor="session-reminders" className="font-normal">
-                  Session Reminders
-                </Label>
-                <Switch id="session-reminders" defaultChecked />
-              </div>
-              <div className="flex items-center justify-between">
-                <Label htmlFor="tutor-match" className="font-normal">
-                  Tutor Match Notifications
-                </Label>
-                <Switch id="tutor-match" defaultChecked />
-              </div>
-            </div>
-          </Card>
-
-          <Card className="p-6">
-            <h3 className="text-lg font-semibold mb-4">Security</h3>
-            <div className="space-y-4">
-              <Button variant="outline">Change Password</Button>
-              <Button variant="outline">Two-Factor Authentication</Button>
-            </div>
-          </Card>
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Close
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-type SidebarMode = "closed" | "hover" | "open"
+export default Dashboard;

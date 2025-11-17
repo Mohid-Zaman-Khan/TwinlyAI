@@ -108,9 +108,15 @@
   --sidebar-ring: oklch(0.439 0 0);
 }
 
+/* Beige color palette */
 @theme inline {
   /* Updated to use Satoshi font family */
   --font-family-sans: "Satoshi", ui-sans-serif, system-ui, sans-serif;
+  
+  /* Beige colors for Twinly */
+  --color-beige-50: #faf9f6;
+  --color-beige-100: #f5f3f0;
+  --color-beige-200: #ede8e0;
   --font-mono: var(--font-geist-mono);
   --color-background: var(--background);
   --color-foreground: var(--foreground);

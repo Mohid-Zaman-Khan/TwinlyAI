@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import Image from "next/image"
+import { SignInButton, SignUpButton, SignedIn, SignedOut, UserButton } from "@clerk/nextjs"
 
 export function Header() {
   const [scrolled, setScrolled] = useState(false)
@@ -38,29 +39,46 @@ export function Header() {
 
           {/* Child 2: Buttons (will be on the right) */}
           <div className="flex items-center gap-3">
-            <Link href="/login">
-              <Button
-                size="sm"
-                variant="ghost"
-                className={`rounded-full px-4 border-2 border-foreground/10 hover:border-foreground/30 transition-all duration-300 font-medium ${
-                  scrolled ? "h-8 text-sm" : "h-10 text-base"
-                }`}
-              >
-                Log in
-              </Button>
-            </Link>
+            <SignedOut>
+              <SignInButton mode="modal">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className={`rounded-full px-4 border-2 border-foreground/10 hover:border-foreground/30 transition-all duration-300 font-medium ${
+                    scrolled ? "h-8 text-sm" : "h-10 text-base"
+                  }`}
+                >
+                  Log in
+                </Button>
+              </SignInButton>
 
-            <Link href="/onboarding">
-              <Button
-                size="sm"
-                variant="ghost"
-                className={`rounded-full px-4 border-2 border-foreground/10 hover:border-foreground/30 transition-all duration-300 font-medium ${
-                  scrolled ? "h-8 text-sm" : "h-10 text-base"
-                }`}
-              >
-                Sign up
-              </Button>
-            </Link>
+              <SignUpButton mode="modal">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className={`rounded-full px-4 border-2 border-foreground/10 hover:border-foreground/30 transition-all duration-300 font-medium ${
+                    scrolled ? "h-8 text-sm" : "h-10 text-base"
+                  }`}
+                >
+                  Sign up
+                </Button>
+              </SignUpButton>
+            </SignedOut>
+
+            <SignedIn>
+              <Link href="/dashboard">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className={`rounded-full px-4 border-2 border-foreground/10 hover:border-foreground/30 transition-all duration-300 font-medium ${
+                    scrolled ? "h-8 text-sm" : "h-10 text-base"
+                  }`}
+                >
+                  Dashboard
+                </Button>
+              </Link>
+              <UserButton />
+            </SignedIn>
           </div>
         </div>
       </div>

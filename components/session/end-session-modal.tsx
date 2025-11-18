@@ -33,7 +33,7 @@ export function EndSessionModal({ elapsedTime, totalCost, onClose, isStudent }: 
     } else {
       setStage("complete")
       setTimeout(() => {
-        router.push("/tutor/dashboard")
+        router.push("/dashboard")
       }, 2000)
     }
   }
@@ -41,7 +41,7 @@ export function EndSessionModal({ elapsedTime, totalCost, onClose, isStudent }: 
   const handleSubmitRating = () => {
     setStage("complete")
     setTimeout(() => {
-      router.push("/student/dashboard")
+      router.push("/dashboard")
     }, 2000)
   }
 

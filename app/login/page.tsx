@@ -134,6 +134,24 @@ export default function LoginPage() {
             ← Back to home
           </Link>
         </div>
+
+        {/* Admin Bypass Button */}
+        <div className="mt-6 pt-6 border-t border-gray-700">
+          <Button
+            type="button"
+            onClick={() => {
+              localStorage.setItem('admin_bypass', 'true')
+              router.push('/dashboard')
+            }}
+            variant="outline"
+            className="w-full border-gray-600 text-gray-300 hover:bg-gray-700"
+          >
+            Admin Bypass (Temporary)
+          </Button>
+          <p className="text-xs text-gray-500 mt-2 text-center">
+            Skip authentication for development
+          </p>
+        </div>
       </Card>
     </div>
   );

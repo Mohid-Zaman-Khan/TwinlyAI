@@ -42,7 +42,6 @@
 ### Existing Files (Used)
 - `twinly-backend/server.js` - Backend server (already existed)
 - `lib/supabaseClient.ts` - Supabase client (already existed)
-- `components/student/dashboard.tsx` - Has Vapi integration (already existed)
 
 ## 🔧 What You Need To Do
 
